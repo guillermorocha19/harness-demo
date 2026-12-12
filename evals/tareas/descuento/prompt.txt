@@ -1,0 +1,1 @@
+Añade al carrito un método `aplicar_descuento(porcentaje)` que aplique un descuento al total. Por ejemplo, con un total de 10 y `aplicar_descuento(20)`, `total()` pasa a devolver 8.0. El porcentaje debe estar entre 0 y 100 (ambos incluidos); fuera de ese rango, lanza `ValueError`. El total se redondea a 2 decimales.

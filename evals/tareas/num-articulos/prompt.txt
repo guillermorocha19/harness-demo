@@ -1,0 +1,1 @@
+Añade al carrito un método `num_articulos()` que devuelva el número total de unidades (la suma de las cantidades de todas las líneas, no el número de líneas).

@@ -1,0 +1,1 @@
+Añade al carrito un método `vaciar()` que quite todas las líneas. Después de vaciarlo, `total()` debe devolver 0.
