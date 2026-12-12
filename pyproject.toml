@@ -1,0 +1,16 @@
+[project]
+name = "carrito"
+version = "0.1.0"
+description = "Repo de ejemplo para la formación de Harness Engineering"
+requires-python = ">=3.10"
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
