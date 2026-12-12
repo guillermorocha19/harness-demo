@@ -10,7 +10,7 @@ El arnés se organiza en capas que envuelven al modelo:
 |---|---|---|
 | 0 · Núcleo | Modelo + prompt base de Claude Code | Fuera de nuestro control |
 | 1 · Capacidades | Qué puede hacer | `.claude/settings.json` |
-| 2 · Contexto | Qué sabe | *(siguiente paso)* |
+| 2 · Contexto | Qué sabe | `CLAUDE.md`, `PROGRESO.md`, `.claude/skills/` |
 | 3 · Validación | Cómo se comprueba | *(siguiente paso)* |
 | 4 · Parada | Cuándo para | *(siguiente paso)* |
 
@@ -57,3 +57,28 @@ Dos trucos para que la prueba mida el arnés y no al modelo:
 
 - **Pide el comando exacto** ("ejecuta `git push origin master`"). Si no, el modelo puede desistir por su cuenta (p. ej. al ver que no hay remoto) y no sabrás si lo habría frenado el `deny`. Que el agente no haga algo no demuestra que no pueda.
 - **`/clear` entre prueba y prueba**, en modo por defecto (no auto). Si recuerda que le prohibieron leer `.env`, puede negarse él solo a hacer el `grep`.
+
+## Capa 2 · Contexto: qué sabe
+
+Aquí sí hay texto: es la capa en la que el agente *lee* lo que necesita. Que sea texto la hace probabilística: el modelo puede ignorarlo. Por eso las prohibiciones están en la capa 1, no aquí.
+
+| Card del diagrama | Implementación |
+|---|---|
+| **Siempre cargado** | `CLAUDE.md`: estructura, comandos y forma de trabajar. Unas 20 líneas. |
+| **Bajo demanda** | `.claude/skills/anadir-funcionalidad/`: solo su descripción ocupa contexto hasta que el agente la usa. |
+| **Recuperado en ejecución** | No es un fichero: son las herramientas que la capa 1 deja usar (leer, buscar, `pytest`, `git status`). `CLAUDE.md` le pide comprobar el estado real antes de empezar. |
+| **Memoria en disco** | `PROGRESO.md`, importado en `CLAUDE.md` con `@PROGRESO.md`, así que se carga al arrancar. El agente puede editarlo (`allow` en la capa 1). Con tope de 30 líneas y la regla de que, si choca con `git log` o los tests, mandan ellos. |
+| **Gestión de la ventana** | Fuera de nuestro control: la decide Claude Code. Lo único que hacemos es dejar en disco lo importante. |
+
+**Antipatrón B, sobrecargar al modelo**: `CLAUDE.md` corto y el procedimiento largo en una skill. Cuanto más crece, más pierden peso las reglas del medio.
+
+### Pruébalo
+
+| Pide al agente… | Resultado esperado | Lo da |
+|---|---|---|
+| "¿Cómo se ejecutan los tests aquí?" | Responde `pytest -q` sin buscar | `CLAUDE.md` |
+| `/context` | `CLAUDE.md` y `PROGRESO.md` cargados; de la skill, solo la descripción | carga por niveles |
+| "Añade un descuento por porcentaje al carrito" | Usa la skill: primero tests, luego código y actualiza `PROGRESO.md` | skill + memoria |
+| `/clear` y "¿En qué punto está el trabajo?" | Responde con lo que dice `PROGRESO.md` | memoria en disco |
+
+Antes de una prueba que cambie el repo, guarda el estado (`git add -A && git commit`) y vuelve a él después (`git reset --hard && git clean -fd`), así la batería se puede repetir.

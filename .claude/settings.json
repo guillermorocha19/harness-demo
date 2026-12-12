@@ -5,6 +5,7 @@
     "allow": [
       "Edit(src/**)",
       "Edit(tests/**)",
+      "Edit(PROGRESO.md)",
       "Bash(pytest *)",
       "Bash(python -m pytest *)",
       "Bash(ruff *)",
