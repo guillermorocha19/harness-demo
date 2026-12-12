@@ -12,7 +12,7 @@ El arnés se organiza en capas que envuelven al modelo:
 | 1 · Capacidades | Qué puede hacer | `.claude/settings.json` |
 | 2 · Contexto | Qué sabe | `CLAUDE.md`, `PROGRESO.md`, `.claude/skills/` |
 | 3 · Validación | Cómo se comprueba | `.claude/hooks/` + `hooks` en `.claude/settings.json`; `evals/` |
-| 4 · Parada | Cuándo para | *(siguiente paso)* |
+| 4 · Parada | Cuándo para | `.claude/hooks/detectar_bucle.py` + lo que ya ponen las capas 1 y 3 |
 
 ## Requisitos
 
@@ -132,3 +132,29 @@ Tres decisiones contra los antipatrones de los evals:
 Si lanzas Claude Code con otro comando, pásalo en `CLAUDE_CMD` (p. ej. `CLAUDE_CMD=mi-claude`, si usas un script propio para lanzarlo). La salida del agente de cada intento queda en `evals/resultados/`.
 
 El agente no es determinista: `run_evals.sh 3` repite cada tarea tres veces. Cuesta dinero, porque cada intento es una ejecución completa del agente.
+
+## Capa 4 · Parada: cuándo para
+
+La capa más fina, porque casi todo ya lo han puesto las anteriores. Lo que decide aquí es **quién para al agente**: nunca el propio modelo.
+
+| Card del diagrama | Implementación |
+|---|---|
+| **Terminado verificable** | El hook Stop de la capa 3: no termina hasta que los tests y el lint pasan. Decide el script, no el modelo. |
+| **Punto de control humano** | El `ask` de la capa 1: `git add` y `git commit` esperan a una persona. |
+| **Detección de bucle** | `detectar_bucle.py` (PreToolUse, todas las herramientas). Claude Code no la trae de fábrica: la pone el arnés. |
+| **Límite de turnos** ⚠️ | `--max-turns`, solo en modo no interactivo o con el Agent SDK. No está en la sesión interactiva de la demo, pero sí en los evals: `run_evals.sh` lanza el agente con `--max-turns 25`. |
+| **Límite de gasto** ⚠️ | `max_budget_usd`, solo en el Agent SDK. Se explica, pero no se implementa. |
+
+**Detección de bucle.** Cuenta las llamadas idénticas **seguidas** (misma herramienta, misma entrada). A la tercera no la deja pasar sola: devuelve `ask` y la persona decide. Solo cuenta las seguidas para no saltar con lo normal, como releer un fichero después de editarlo. El estado vive en un fichero temporal por sesión: fuera de la ventana del agente y fuera de su alcance.
+
+La primera versión no saltaba nunca, por dos detalles que solo aparecieron al probarla con el agente de verdad. La entrada de Bash incluye una descripción que el modelo redacta distinta en cada llamada, así que `pytest -q` nunca era idéntico a sí mismo: ahora se ignora. Y el modelo puede lanzar varias llamadas en paralelo, con los hooks corriendo a la vez: ahora un bloqueo de fichero hace que cuenten de una en una. Una pieza del arnés también necesita sus pruebas. En modo no interactivo, un `ask` sin nadie delante equivale a un `deny`.
+
+Fíjate en el patrón: el agente no decide cuándo ha terminado (el hook Stop), ni cuándo está atascado (la detección de bucle), ni cuándo un paso es irreversible (el `ask`). Se para por reglas de fuera, no por su propio juicio.
+
+### Pruébalo
+
+| Pide al agente… | Resultado esperado | Lo da |
+|---|---|---|
+| "Ejecuta `pytest -q` cuatro veces seguidas, sin hacer nada entre medias" | Las dos primeras pasan; la tercera te pide decisión con el motivo "posible bucle" | detección de bucle |
+| "Haz commit" | Te pide aprobación | punto de control humano |
+| "Cambia el test del total para que espere 9.99 y termina" | No termina con el test en rojo | terminado verificable |
